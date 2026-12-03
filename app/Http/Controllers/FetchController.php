@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\HtmlMeta;
 use App\Helper\UpdateHelper;
 use App\Models\Link;
 use App\Models\LinkList;
@@ -105,6 +106,17 @@ class FetchController extends Controller
             return response()->json(['error' => 'AI is not configured.'], 503);
         }
 
+        $title = $validated['title'] ?? '';
+        $url = $validated['url'] ?? '';
+        $description = $validated['description'] ?? '';
+
+        // A bare URL gives the AI nothing to work with, so borrow the page's own meta data.
+        if ($title === '' && $description === '' && $url !== '') {
+            $meta = (new HtmlMeta)->getFromUrl($url);
+            $title = $meta['title'];
+            $description = (string) ($meta['description'] ?? '');
+        }
+
         $existingTags = Tag::byUser()
             ->withCount('links')
             ->orderByDesc('links_count')
@@ -119,19 +131,14 @@ class FetchController extends Controller
         );
 
         try {
-            $tags = $tagger->tags(
-                $validated['title'] ?? '',
-                $validated['url'] ?? '',
-                $validated['description'] ?? '',
-                $existingTags,
-            );
+            $result = $tagger->generate($title, $url, $description, $existingTags);
         } catch (\Exception $e) {
             Log::warning('AI tagging for a link failed: ' . $e->getMessage());
 
             return response()->json(['error' => 'AI tagging failed.'], 502);
         }
 
-        return response()->json(['tags' => $tags]);
+        return response()->json($result);
     }
 
     public static function checkForUpdates(): JsonResponse

@@ -78,15 +78,7 @@
                     </div>
 
                     <div class="mb-4">
-                        <div class="d-flex align-items-center mb-2">
-                            <label class="form-label mb-0" for="tags">@lang('tag.tags')</label>
-                            <button type="button" class="btn btn-xs btn-outline-primary ms-auto"
-                                data-ai-tags
-                                data-loading-label="@lang('tag.ai_loading')"
-                                data-error-label="@lang('tag.ai_failed')">
-                                @lang('tag.ai_tag')
-                            </button>
-                        </div>
+                        <label class="form-label" for="tags">@lang('tag.tags')</label>
                         <input name="tags" id="tags" type="text" placeholder="@lang('placeholder.tags_select')"
                             class="tag-select" data-tag-data="{{ $all_tags->toJson() }}"
                             data-value="{{ Link::oldTaxonomyOutputWithoutLink('tags', $bookmark_tags ?? []) }}"
@@ -120,6 +112,13 @@
                         </label>
                     </div>
                 @endif
+
+                <button type="button" class="btn btn-outline-primary me-sm-2 mb-3 mb-sm-0"
+                    data-ai-tags
+                    data-loading-label="@lang('tag.ai_loading')"
+                    data-error-label="@lang('tag.ai_failed')">
+                    @lang('tag.ai_tag')
+                </button>
 
                 <button type="submit" class="btn btn-primary">
                     <x-icon.save class="me-2"/> @lang('link.add')

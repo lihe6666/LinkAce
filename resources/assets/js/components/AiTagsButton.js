@@ -51,6 +51,13 @@ export default class AiTagsButton {
           this.tagSelect.select.addOption({value: tag, text: tag});
           this.tagSelect.select.createItem(tag);
         });
+
+        // Never overwrite a description the user already wrote.
+        const $description = $form.querySelector('[name="description"]');
+
+        if (data.description && $description && $description.value.trim() === '') {
+          $description.value = data.description;
+        }
       })
       .catch(() => window.alert(this.$button.dataset.errorLabel ?? 'AI tagging failed.'))
       .finally(() => this.setLoading(false));

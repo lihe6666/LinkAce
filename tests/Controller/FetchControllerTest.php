@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Kovah\HtmlMeta\Exceptions\DisallowedIpException;
 use Kovah\HtmlMeta\Facades\HtmlMeta;
+use Kovah\HtmlMeta\HtmlMetaResult;
 use Tests\TestCase;
 
 class FetchControllerTest extends TestCase
@@ -245,21 +246,56 @@ class FetchControllerTest extends TestCase
         $this->assertNull($response->json('keywords'), 'Expected the private-IP protection to block this request, but it failed open and the fake HTTP response was returned.');
     }
 
-    public function test_ai_tags_endpoint_returns_tags(): void
+    public function test_ai_tags_endpoint_returns_tags_and_description(): void
     {
         $this->setAiKey('test');
 
         Http::fake([
             '*' => Http::response([
                 'choices' => [
-                    ['message' => ['content' => json_encode(['tags' => ['docker', 'devops']])]],
+                    ['message' => ['content' => json_encode([
+                        'tags' => ['docker', 'devops'],
+                        'description' => 'A tool for building containers.',
+                    ])]],
                 ],
             ]),
         ]);
 
         $this->post('fetch/ai-tags', ['title' => 'Docker', 'url' => 'https://example.com'])
             ->assertOk()
-            ->assertJson(['tags' => ['docker', 'devops']]);
+            ->assertJson([
+                'tags' => ['docker', 'devops'],
+                'description' => 'A tool for building containers.',
+            ]);
+    }
+
+    public function test_ai_tags_endpoint_uses_page_meta_when_only_a_url_is_given(): void
+    {
+        $this->setAiKey('test');
+
+        // Mocked instead of fetched so the test does not depend on real DNS.
+        HtmlMeta::shouldReceive('forUrl')
+            ->once()
+            ->with('https://example.com')
+            ->andReturn(new HtmlMetaResult([
+                'title' => 'Example',
+                'description' => 'A page about docker',
+            ]));
+
+        Http::fake([
+            '*' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => json_encode(['tags' => ['docker'], 'description' => 'Docker intro.'])]],
+                ],
+            ]),
+        ]);
+
+        $this->post('fetch/ai-tags', ['url' => 'https://example.com'])
+            ->assertOk()
+            ->assertJson(['tags' => ['docker'], 'description' => 'Docker intro.']);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'chat/completions')
+            && str_contains($request['messages'][1]['content'], 'A page about docker'));
     }
 
     public function test_ai_tags_endpoint_returns_error_without_api_key(): void
